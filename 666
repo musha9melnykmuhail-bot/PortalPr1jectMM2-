@@ -1,0 +1,563 @@
+--[[
+    🔥 PORTALPR1JECT MM2 v5.1 🔥
+    - Ползунки РАБОТАЮТ (теперь точно!)
+    - Водяной знак сверху справа
+    - Появляется на 1 сек
+]]
+
+-- Сервисы
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+-- ===== НАСТРОЙКИ =====
+local Settings = {
+    ESP = {
+        Enabled = true,
+        ShowBox = true,
+        ShowName = true,
+        ShowDistance = true,
+        ShowWeapon = true,
+        ShowRole = true
+    },
+    Aim = {
+        Enabled = true,
+        Key = Enum.KeyCode.Q,
+        Smoothness = 0.5,
+        VisibleCheck = true,
+        TeamCheck = true
+    },
+    AntiAim = {
+        Enabled = false,
+        Speed = 5,
+        Direction = 1,
+        Mode = "Legit",
+        Jitter = false
+    },
+    Movement = {
+        Bhop = false,
+        NoClip = false,
+        Speed = 16
+    },
+    Menu = {
+        ToggleKey = Enum.KeyCode.RightShift,
+        Visible = true,
+        Watermark = true
+    }
+}
+
+-- ===== СОЗДАНИЕ GUI =====
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "PortaLPr1ject"
+ScreenGui.Parent = game:GetService("CoreGui")
+ScreenGui.ResetOnSpawn = false
+
+-- Главное окно
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 450, 0, 550)
+MainFrame.Position = UDim2.new(0.5, -225, 0.5, -275)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+MainFrame.BackgroundTransparency = 0.1
+MainFrame.BorderSizePixel = 2
+MainFrame.BorderColor3 = Color3.fromRGB(255, 45, 85)
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Visible = Settings.Menu.Visible
+MainFrame.Parent = ScreenGui
+
+-- Заголовок
+local TitleBar = Instance.new("Frame")
+TitleBar.Size = UDim2.new(1, 0, 0, 35)
+TitleBar.BackgroundColor3 = Color3.fromRGB(255, 45, 85)
+TitleBar.BorderSizePixel = 0
+TitleBar.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -40, 1, 0)
+Title.Position = UDim2.new(0, 10, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "🔥 PORTALPR1JECT MM2 v5.1"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.TextSize = 18
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TitleBar
+
+-- Кнопка закрытия
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 25, 0, 25)
+CloseBtn.Position = UDim2.new(1, -30, 0, 5)
+CloseBtn.Text = "✕"
+CloseBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+CloseBtn.TextColor3 = Color3.new(1, 1, 1)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 16
+CloseBtn.Parent = TitleBar
+CloseBtn.MouseButton1Click:Connect(function()
+    Settings.Menu.Visible = false
+    MainFrame.Visible = false
+end)
+
+-- Табы
+local Tabs = {}
+local TabButtons = {}
+local TabPositions = {10, 100, 190, 280, 370}
+
+local function CreateTab(name, posIndex)
+    local pos = TabPositions[posIndex]
+    local tabBtn = Instance.new("TextButton")
+    tabBtn.Size = UDim2.new(0, 80, 0, 30)
+    tabBtn.Position = UDim2.new(0, pos, 0, 40)
+    tabBtn.Text = name
+    tabBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    tabBtn.TextColor3 = Color3.new(0.8, 0.8, 0.8)
+    tabBtn.Font = Enum.Font.Gotham
+    tabBtn.TextSize = 14
+    tabBtn.Parent = MainFrame
+    
+    local tabContent = Instance.new("ScrollingFrame")
+    tabContent.Size = UDim2.new(1, -20, 1, -90)
+    tabContent.Position = UDim2.new(0, 10, 0, 75)
+    tabContent.BackgroundTransparency = 1
+    tabContent.ScrollBarThickness = 5
+    tabContent.ScrollBarImageColor3 = Color3.fromRGB(255, 45, 85)
+    tabContent.CanvasSize = UDim2.new(0, 0, 0, 0)
+    tabContent.Visible = false
+    tabContent.Parent = MainFrame
+    
+    table.insert(TabButtons, {btn = tabBtn, content = tabContent})
+    
+    tabBtn.MouseButton1Click:Connect(function()
+        for _, t in pairs(TabButtons) do
+            t.content.Visible = false
+            t.btn.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+        end
+        tabContent.Visible = true
+        tabBtn.BackgroundColor3 = Color3.fromRGB(255, 45, 85)
+    end)
+    
+    return tabContent
+end
+
+-- Создаем табы
+local ESPTab = CreateTab("ESP", 1)
+local AimTab = CreateTab("AIM", 2)
+local AntiAimTab = CreateTab("ANTIAIM", 3)
+local MiscTab = CreateTab("MISC", 4)
+local SettingsTab = CreateTab("SETTINGS", 5)
+
+-- ===== ФУНКЦИЯ ДЛЯ КНОПОК =====
+local function CreateToggle(parent, name, settingPath, yPos)
+    local path = {}
+    for part in string.gmatch(settingPath, "[^.]+") do
+        table.insert(path, part)
+    end
+    
+    local function getValue()
+        local current = Settings
+        for _, p in ipairs(path) do
+            current = current[p]
+        end
+        return current
+    end
+    
+    local function setValue(newValue)
+        local current = Settings
+        for i = 1, #path - 1 do
+            current = current[path[i]]
+        end
+        current[path[#path]] = newValue
+    end
+    
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.9, 0, 0, 30)
+    btn.Position = UDim2.new(0.05, 0, 0, yPos)
+    btn.Text = name .. ": " .. (getValue() and "ON" or "OFF")
+    btn.BackgroundColor3 = getValue() and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(200, 0, 0)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.Gotham
+    btn.TextSize = 14
+    btn.Parent = parent
+    
+    btn.MouseButton1Click:Connect(function()
+        local current = getValue()
+        setValue(not current)
+        btn.Text = name .. ": " .. (getValue() and "ON" or "OFF")
+        btn.BackgroundColor3 = getValue() and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(200, 0, 0)
+    end)
+    
+    return btn
+end
+
+-- ===== ФУНКЦИЯ ДЛЯ ПОЛЗУНКОВ (МАКСИМАЛЬНО ПРОСТО) =====
+local function CreateSimpleSlider(parent, name, settingPath, min, max, yPos)
+    local path = {}
+    for part in string.gmatch(settingPath, "[^.]+") do
+        table.insert(path, part)
+    end
+    
+    local function getValue()
+        local current = Settings
+        for _, p in ipairs(path) do
+            current = current[p]
+        end
+        return current
+    end
+    
+    local function setValue(newValue)
+        local current = Settings
+        for i = 1, #path - 1 do
+            current = current[path[i]]
+        end
+        current[path[#path]] = newValue
+    end
+    
+    -- Название
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(0.4, 0, 0, 30)
+    nameLabel.Position = UDim2.new(0.05, 0, 0, yPos)
+    nameLabel.Text = name
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.TextColor3 = Color3.new(1, 1, 1)
+    nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    nameLabel.Font = Enum.Font.Gotham
+    nameLabel.TextSize = 14
+    nameLabel.Parent = parent
+    
+    -- Значение
+    local valueLabel = Instance.new("TextLabel")
+    valueLabel.Size = UDim2.new(0.2, 0, 0, 30)
+    valueLabel.Position = UDim2.new(0.75, 0, 0, yPos)
+    valueLabel.Text = getValue()
+    valueLabel.BackgroundTransparency = 1
+    valueLabel.TextColor3 = Color3.fromRGB(255, 45, 85)
+    valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+    valueLabel.Font = Enum.Font.GothamBold
+    valueLabel.TextSize = 14
+    valueLabel.Parent = parent
+    
+    -- Ползунок
+    local sliderFrame = Instance.new("Frame")
+    sliderFrame.Size = UDim2.new(0.9, 0, 0, 20)
+    sliderFrame.Position = UDim2.new(0.05, 0, 0, yPos + 30)
+    sliderFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    sliderFrame.BorderSizePixel = 0
+    sliderFrame.Parent = parent
+    
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new((getValue() - min) / (max - min), 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(255, 45, 85)
+    fill.BorderSizePixel = 0
+    fill.Parent = sliderFrame
+    
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, 0, 1, 0)
+    button.BackgroundTransparency = 1
+    button.Text = ""
+    button.Parent = sliderFrame
+    
+    -- Логика
+    local dragging = false
+    
+    local function update(pos)
+        local sliderPos = sliderFrame.AbsolutePosition.X
+        local sliderSize = sliderFrame.AbsoluteSize.X
+        local relativeX = math.clamp(pos - sliderPos, 0, sliderSize)
+        local newValue = min + ((relativeX / sliderSize) * (max - min))
+        newValue = math.floor(newValue * 100) / 100
+        
+        setValue(newValue)
+        fill.Size = UDim2.new((newValue - min) / (max - min), 0, 1, 0)
+        valueLabel.Text = newValue
+    end
+    
+    button.MouseButton1Down:Connect(function(input)
+        dragging = true
+        update(input.Position.X)
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            update(input.Position.X)
+        end
+    end)
+    
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+end
+
+-- ===== ЗАПОЛНЯЕМ ТАБЫ =====
+-- ESP Tab
+CreateToggle(ESPTab, "ESP", "ESP.Enabled", 10)
+CreateToggle(ESPTab, "Box", "ESP.ShowBox", 50)
+CreateToggle(ESPTab, "Name", "ESP.ShowName", 90)
+CreateToggle(ESPTab, "Distance", "ESP.ShowDistance", 130)
+CreateToggle(ESPTab, "Weapon", "ESP.ShowWeapon", 170)
+CreateToggle(ESPTab, "Role", "ESP.ShowRole", 210)
+ESPTab.CanvasSize = UDim2.new(0, 0, 0, 250)
+
+-- Aim Tab
+CreateToggle(AimTab, "Aim", "Aim.Enabled", 10)
+CreateToggle(AimTab, "Visible Check", "Aim.VisibleCheck", 50)
+CreateToggle(AimTab, "Team Check", "Aim.TeamCheck", 90)
+CreateSimpleSlider(AimTab, "Smoothness", "Aim.Smoothness", 0.1, 1, 130)
+AimTab.CanvasSize = UDim2.new(0, 0, 0, 220)
+
+-- Anti-Aim Tab
+CreateToggle(AntiAimTab, "Anti-Aim", "AntiAim.Enabled", 10)
+CreateSimpleSlider(AntiAimTab, "Speed", "AntiAim.Speed", 1, 20, 50)
+CreateToggle(AntiAimTab, "Jitter", "AntiAim.Jitter", 120)
+
+-- Кнопка направления
+local DirBtn = Instance.new("TextButton")
+DirBtn.Size = UDim2.new(0.4, 0, 0, 30)
+DirBtn.Position = UDim2.new(0.05, 0, 0, 190)
+DirBtn.Text = Settings.AntiAim.Direction == 1 and "➡️ Clockwise" or "⬅️ Counter"
+DirBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 200)
+DirBtn.TextColor3 = Color3.new(1, 1, 1)
+DirBtn.Font = Enum.Font.Gotham
+DirBtn.TextSize = 14
+DirBtn.Parent = AntiAimTab
+DirBtn.MouseButton1Click:Connect(function()
+    Settings.AntiAim.Direction = Settings.AntiAim.Direction * -1
+    DirBtn.Text = Settings.AntiAim.Direction == 1 and "➡️ Clockwise" or "⬅️ Counter"
+end)
+
+-- Режим
+local ModeBtn = Instance.new("TextButton")
+ModeBtn.Size = UDim2.new(0.4, 0, 0, 30)
+ModeBtn.Position = UDim2.new(0.55, 0, 0, 190)
+ModeBtn.Text = "Mode: " .. Settings.AntiAim.Mode
+ModeBtn.BackgroundColor3 = Color3.fromRGB(200, 100, 0)
+ModeBtn.TextColor3 = Color3.new(1, 1, 1)
+ModeBtn.Font = Enum.Font.Gotham
+ModeBtn.TextSize = 14
+ModeBtn.Parent = AntiAimTab
+ModeBtn.MouseButton1Click:Connect(function()
+    Settings.AntiAim.Mode = Settings.AntiAim.Mode == "Legit" and "Rage" or "Legit"
+    ModeBtn.Text = "Mode: " .. Settings.AntiAim.Mode
+end)
+AntiAimTab.CanvasSize = UDim2.new(0, 0, 0, 270)
+
+-- Misc Tab
+CreateToggle(MiscTab, "Bunny Hop", "Movement.Bhop", 10)
+CreateToggle(MiscTab, "NoClip", "Movement.NoClip", 50)
+CreateSimpleSlider(MiscTab, "Speed", "Movement.Speed", 16, 100, 90)
+MiscTab.CanvasSize = UDim2.new(0, 0, 0, 180)
+
+-- Settings Tab
+CreateToggle(SettingsTab, "Watermark", "Menu.Watermark", 10)
+
+-- Кнопка выбора клавиши
+local KeyBtn = Instance.new("TextButton")
+KeyBtn.Size = UDim2.new(0.9, 0, 0, 40)
+KeyBtn.Position = UDim2.new(0.05, 0, 0, 50)
+KeyBtn.Text = "Menu Key: Right Shift (Click to change)"
+KeyBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 200)
+KeyBtn.TextColor3 = Color3.new(1, 1, 1)
+KeyBtn.Font = Enum.Font.Gotham
+KeyBtn.TextSize = 14
+KeyBtn.Parent = SettingsTab
+
+KeyBtn.MouseButton1Click:Connect(function()
+    KeyBtn.Text = "Press any key..."
+    local connection
+    connection = UserInputService.InputBegan:Connect(function(input)
+        if input.KeyCode ~= Enum.KeyCode.Unknown then
+            Settings.Menu.ToggleKey = input.KeyCode
+            KeyBtn.Text = "Menu Key: " .. input.KeyCode.Name
+            connection:Disconnect()
+        end
+    end)
+end)
+
+-- Кнопка закрытия
+local CloseMenuBtn = Instance.new("TextButton")
+CloseMenuBtn.Size = UDim2.new(0.9, 0, 0, 40)
+CloseMenuBtn.Position = UDim2.new(0.05, 0, 0, 100)
+CloseMenuBtn.Text = "CLOSE MENU"
+CloseMenuBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+CloseMenuBtn.TextColor3 = Color3.new(1, 1, 1)
+CloseMenuBtn.Font = Enum.Font.GothamBold
+CloseMenuBtn.TextSize = 16
+CloseMenuBtn.Parent = SettingsTab
+CloseMenuBtn.MouseButton1Click:Connect(function()
+    Settings.Menu.Visible = false
+    MainFrame.Visible = false
+end)
+
+SettingsTab.CanvasSize = UDim2.new(0, 0, 0, 180)
+
+-- ===== ВОДЯНОЙ ЗНАК =====
+local Watermark = Instance.new("TextLabel")
+Watermark.Size = UDim2.new(0, 280, 0, 30)
+Watermark.Position = UDim2.new(1, -290, 0, 10)
+Watermark.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Watermark.BackgroundTransparency = 0.3
+Watermark.TextColor3 = Color3.fromRGB(255, 45, 85)
+Watermark.Text = "🔥 PORTALPR1JECT MM2 v5.1 | RightShift"
+Watermark.TextSize = 16
+Watermark.Font = Enum.Font.GothamBold
+Watermark.BorderSizePixel = 0
+Watermark.Visible = Settings.Menu.Watermark
+Watermark.Parent = ScreenGui
+
+-- Появление на 1 секунду
+Watermark.Visible = true
+task.wait(1)
+Watermark.Visible = Settings.Menu.Watermark
+
+-- Обновление
+game:GetService("RunService").Heartbeat:Connect(function()
+    Watermark.Visible = Settings.Menu.Watermark
+end)
+
+-- ===== ОПРЕДЕЛЕНИЕ РОЛЕЙ =====
+local function GetRole(player)
+    if not player or not player.Character then return "Unknown" end
+    
+    if player.Character:FindFirstChild("Gun") or (player.Backpack and player.Backpack:FindFirstChild("Gun")) then
+        return "Sheriff"
+    elseif player.Character:FindFirstChild("Knife") or (player.Backpack and player.Backpack:FindFirstChild("Knife")) then
+        return "Murderer"
+    end
+    
+    if player.Character:FindFirstChild("ForceField") then
+        return "Hero"
+    end
+    
+    return "Innocent"
+end
+
+-- ===== ПОИСК ВРАГА =====
+local function GetEnemy()
+    local myRole = GetRole(LocalPlayer)
+    
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Humanoid") then
+            local hum = player.Character.Humanoid
+            if hum and hum.Health > 0 then
+                local role = GetRole(player)
+                
+                if myRole == "Sheriff" and role == "Murderer" then
+                    return player
+                elseif myRole == "Murderer" and role == "Sheriff" then
+                    return player
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- ===== ESP =====
+RunService.RenderStepped:Connect(function()
+    if Settings.ESP.Enabled then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+                local role = GetRole(player)
+                local color = Color3.new(1, 1, 1)
+                
+                if role == "Murderer" then
+                    color = Color3.fromRGB(255, 0, 0)
+                elseif role == "Sheriff" then
+                    color = Color3.fromRGB(0, 100, 255)
+                elseif role == "Hero" then
+                    color = Color3.fromRGB(255, 255, 0)
+                else
+                    color = Color3.fromRGB(0, 255, 100)
+                end
+                
+                local highlight = player.Character:FindFirstChild("PortalESP")
+                if not highlight then
+                    highlight = Instance.new("Highlight")
+                    highlight.Name = "PortalESP"
+                    highlight.Parent = player.Character
+                end
+                highlight.FillColor = color
+                highlight.OutlineColor = Color3.fromRGB(255, 45, 85)
+                highlight.FillTransparency = 0.4
+            end
+        end
+    end
+end)
+
+-- ===== AIMBOT =====
+RunService.Heartbeat:Connect(function()
+    if Settings.Aim.Enabled and UserInputService:IsKeyDown(Settings.Aim.Key) then
+        local enemy = GetEnemy()
+        if enemy and enemy.Character and enemy.Character:FindFirstChild("Head") then
+            local head = enemy.Character.Head
+            Camera.CFrame = Camera.CFrame:Lerp(CFrame.lookAt(Camera.CFrame.Position, head.Position), Settings.Aim.Smoothness)
+        end
+    end
+end)
+
+-- ===== АНТИ-АИМ =====
+local spinAngle = 0
+RunService.RenderStepped:Connect(function(delta)
+    if Settings.AntiAim.Enabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        spinAngle = spinAngle + (Settings.AntiAim.Speed * delta * Settings.AntiAim.Direction * 10)
+        
+        if Settings.AntiAim.Jitter then
+            spinAngle = spinAngle + math.random(-5, 5)
+        end
+        
+        local root = LocalPlayer.Character.HumanoidRootPart
+        root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, math.rad(spinAngle), 0)
+    end
+end)
+
+-- ===== NO CLIP =====
+RunService.Stepped:Connect(function()
+    if Settings.Movement.NoClip and LocalPlayer.Character then
+        for _, part in pairs(LocalPlayer.Character:GetChildren()) do
+            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
+
+-- ===== BUNNY HOP =====
+UserInputService.InputBegan:Connect(function(input)
+    if Settings.Movement.Bhop and input.KeyCode == Enum.KeyCode.Space then
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+-- ===== SPEED =====
+RunService.Heartbeat:Connect(function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid.WalkSpeed = Settings.Movement.Speed
+    end
+end)
+
+-- ===== TOGGLE MENU =====
+UserInputService.InputBegan:Connect(function(input)
+    if input.KeyCode == Settings.Menu.ToggleKey then
+        Settings.Menu.Visible = not Settings.Menu.Visible
+        MainFrame.Visible = Settings.Menu.Visible
+    end
+end)
+
+print([[
+╔══════════════════════════════════════╗
+║   🔥 PORTALPR1JECT MM2 v5.1 LOADED  ║
+╠══════════════════════════════════════╣
+║  ✓ Ползунки работают (теперь точно)  ║
+║  ✓ Водяной знак сверху справа         ║
+║  ✓ Кнопка в SETTINGS                  ║
+╚══════════════════════════════════════╝
+]])
+
+-- Показываем первый таб
+TabButtons[1].btn.BackgroundColor3 = Color3.fromRGB(255, 45, 85)
+TabButtons[1].content.Visible = true
